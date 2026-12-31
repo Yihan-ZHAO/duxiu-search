@@ -19,22 +19,22 @@
     },
     {
       "capability": "library-login",
-      "trigger": "官网右上角显示“登录”按钮，或访问读秀入口被跳转到 s.fjlib.net/sso/login 账号登录页",
+      "trigger": "打开读秀入口后被跳转到 s.fjlib.net/sso/login 账号登录页（或官网右上角显示“登录”按钮）",
       "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；登录成功后重新检查并继续",
       "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
       "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
       "evidence_label": "未验证",
-      "recovery": "登录成功后刷新官网首页确认已登录，再运行一次环境检查；状态为 ready 后继续",
+      "recovery": "登录成功后重新打开读秀入口链接确认进入检索页，再运行一次环境检查；状态为 ready 后继续",
       "stop_condition": "用户拒绝登录、明确说登不上，或页面提示读者证无权限时停止"
     },
     {
       "capability": "duxiu-search",
-      "trigger": "数字资源电子图书列表页找不到“读秀中文学术搜索”，或点击“用户访问”后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
-      "fallback": "保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
+      "trigger": "scripts/resolve_duxiu_entry.py 解析不到“读秀中文学术搜索”的入口链接，或打开入口后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
+      "fallback": "入口解析失败时直接报告脚本原因；打开入口异常时保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
       "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
       "limitations": "读秀检索无法进行时不出具检索结果和要点，只说明卡在哪一步",
       "evidence_label": "未验证",
-      "recovery": "确认登录有效后从 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 重新点击“用户访问”；最多重试两次",
+      "recovery": "确认登录有效后重新运行 scripts/resolve_duxiu_entry.py 取当前入口链接并重新打开；最多重试两次",
       "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常"
     },
     {
@@ -54,7 +54,9 @@
       "type": "local-tool",
       "required": true,
       "auth_type": "none",
-      "capabilities": ["browser-session"],
+      "capabilities": [
+        "browser-session"
+      ],
       "checks": [
         {
           "id": "inapp-browser-probe",
@@ -94,7 +96,9 @@
       "type": "runtime",
       "required": true,
       "auth_type": "none",
-      "capabilities": ["knowledge-card"],
+      "capabilities": [
+        "knowledge-card"
+      ],
       "checks": [
         {
           "id": "python-version",
@@ -135,7 +139,10 @@
       "type": "account",
       "required": true,
       "auth_type": "browser-login",
-      "capabilities": ["library-login", "duxiu-search"],
+      "capabilities": [
+        "library-login",
+        "duxiu-search"
+      ],
       "checks": [
         {
           "id": "fjlib-session-probe",
@@ -159,9 +166,9 @@
           "确认手里有福建省图书馆有效读者证（除 E 开头电子证以外的读者证）",
           "在 WorkBuddy 内置浏览器打开 https://www.fjlib.net/ ，点右上角“登录”",
           "在登录页本人输入读者证号或手机号和密码，按提示完成验证码（如出现）",
-          "登录后打开 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 ，点“读秀中文学术搜索”的“用户访问”，确认能进入读秀并看到搜索框"
+          "登录后重新打开读秀入口链接，确认能进入读秀并看到搜索框"
         ],
-        "verify": "登录后从电子图书列表页点读秀“用户访问”能进入读秀；环境检查里 fjlib-session-probe 为 ready",
+        "verify": "登录后打开读秀入口链接能进入 duxiu.com 检索页并看到搜索框；环境检查里 fjlib-session-probe 为 ready",
         "security": "仅使用本人读者证；账号、密码、验证码不进入对话、文件、日志；遇到验证码由用户本人在页面完成",
         "verified_at": "2026-12-31",
         "applies_to_version": "福建省图书馆官网 2026-12 版"
@@ -169,22 +176,22 @@
       "degradation": [
         {
           "capability": "library-login",
-          "trigger": "官网右上角显示“登录”按钮，或访问读秀入口被跳转到 s.fjlib.net/sso/login 账号登录页",
+          "trigger": "打开读秀入口后被跳转到 s.fjlib.net/sso/login 账号登录页（或官网右上角显示“登录”按钮）",
           "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；登录成功后重新检查并继续",
           "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
           "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
           "evidence_label": "未验证",
-          "recovery": "登录成功后刷新官网首页确认已登录，再运行一次环境检查；状态为 ready 后继续",
+          "recovery": "登录成功后重新打开读秀入口链接确认进入检索页，再运行一次环境检查；状态为 ready 后继续",
           "stop_condition": "用户拒绝登录、明确说登不上，或页面提示读者证无权限时停止"
         },
         {
           "capability": "duxiu-search",
-          "trigger": "数字资源电子图书列表页找不到“读秀中文学术搜索”，或点击“用户访问”后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
-          "fallback": "保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
+          "trigger": "scripts/resolve_duxiu_entry.py 解析不到“读秀中文学术搜索”的入口链接，或打开入口后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
+          "fallback": "入口解析失败时直接报告脚本原因；打开入口异常时保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
           "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
           "limitations": "读秀检索无法进行时不出具检索结果和要点，只说明卡在哪一步",
           "evidence_label": "未验证",
-          "recovery": "确认登录有效后从 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 重新点击“用户访问”；最多重试两次",
+          "recovery": "确认登录有效后重新运行 scripts/resolve_duxiu_entry.py 取当前入口链接并重新打开；最多重试两次",
           "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常"
         }
       ]
