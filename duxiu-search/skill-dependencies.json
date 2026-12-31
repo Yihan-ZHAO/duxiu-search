@@ -1,0 +1,193 @@
+{
+  "schema_version": "1",
+  "capabilities": [
+    "browser-session",
+    "library-login",
+    "duxiu-search",
+    "knowledge-card"
+  ],
+  "functional_degradations": [
+    {
+      "capability": "browser-session",
+      "trigger": "browsers_list 找不到 WorkBuddy Browser 实例，或浏览器工具返回 browser_not_found、extension_disconnected、host_restarted",
+      "fallback": "不上网硬试；说明受影响的自动步骤，给出手动路径（打开 https://www.fjlib.net/ 登录 → 资源服务 → 数字资源 → 电子图书 → 读秀中文学术搜索 → 用户访问），并说明本次未自动检索、未生成卡片",
+      "user_input": "无",
+      "limitations": "无法自动进入读秀、读取结果或在侧栏展示结果页",
+      "evidence_label": "未验证",
+      "recovery": "在 WorkBuddy 设置 → Agent → 浏览器控制 中确认内置浏览器可用；重新调用 browsers_list 看到 WorkBuddy Browser 后重跑",
+      "stop_condition": "内置浏览器不可用，且用户未选择手动方式时停止"
+    },
+    {
+      "capability": "library-login",
+      "trigger": "官网右上角显示“登录”按钮，或访问读秀入口被跳转到 s.fjlib.net/sso/login 账号登录页",
+      "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；登录成功后重新检查并继续",
+      "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
+      "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
+      "evidence_label": "未验证",
+      "recovery": "登录成功后刷新官网首页确认已登录，再运行一次环境检查；状态为 ready 后继续",
+      "stop_condition": "用户拒绝登录、明确说登不上，或页面提示读者证无权限时停止"
+    },
+    {
+      "capability": "duxiu-search",
+      "trigger": "数字资源电子图书列表页找不到“读秀中文学术搜索”，或点击“用户访问”后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
+      "fallback": "保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
+      "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
+      "limitations": "读秀检索无法进行时不出具检索结果和要点，只说明卡在哪一步",
+      "evidence_label": "未验证",
+      "recovery": "确认登录有效后从 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 重新点击“用户访问”；最多重试两次",
+      "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常"
+    },
+    {
+      "capability": "knowledge-card",
+      "trigger": "检索无结果、结果页字段缺失，或 scripts/format_card.py 退出码为 2",
+      "fallback": "按输出模板手工输出简化卡片，只写页面实际显示的内容，缺失字段留空并在缺口里说明；或按脚本报错补齐结果 JSON 后重跑",
+      "user_input": "无",
+      "limitations": "无结果时没有要点；字段缺失时不补造；手工输出没有脚本校验",
+      "evidence_label": "未验证",
+      "recovery": "修正结果 JSON（检查 query、hits[].title、evidence 取值）后重新运行 format_card.py",
+      "stop_condition": "没有任何可核对的页面结果时停止，不输出知识要点"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "workbuddy-inapp-browser",
+      "type": "local-tool",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": ["browser-session"],
+      "checks": [
+        {
+          "id": "inapp-browser-probe",
+          "type": "auth_probe",
+          "required": true,
+          "target": "workbuddy-inapp-browser"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.workbuddy.cn/",
+        "official_docs_url": "https://www.workbuddy.cn/docs/workbuddy/Overview",
+        "steps": [
+          "打开 WorkBuddy 的 设置 → Agent，找到 Browser Control（浏览器控制）",
+          "确认内置浏览器可用（工具里显示为 WorkBuddy Browser）；没有时按界面提示安装并启用 Browser Use 插件",
+          "回到会话调用 mcp__browser__browsers_list，确认出现 name 为 WorkBuddy Browser 的实例"
+        ],
+        "verify": "browsers_list 返回 name=WorkBuddy Browser 且 capabilities 含 navigation、dom_cua、visibility",
+        "security": "只使用当前会话的 mcp__browser__* 工具；不读取浏览器配置、Cookie、本地存储或历史记录",
+        "verified_at": "2026-12-31",
+        "applies_to_version": "WorkBuddy Browser protocol 1.3"
+      },
+      "degradation": [
+        {
+          "capability": "browser-session",
+          "trigger": "browsers_list 找不到 WorkBuddy Browser 实例，或浏览器工具返回 browser_not_found、extension_disconnected、host_restarted",
+          "fallback": "不上网硬试；说明受影响的自动步骤，给出手动路径（打开 https://www.fjlib.net/ 登录 → 资源服务 → 数字资源 → 电子图书 → 读秀中文学术搜索 → 用户访问），并说明本次未自动检索、未生成卡片",
+          "user_input": "无",
+          "limitations": "无法自动进入读秀、读取结果或在侧栏展示结果页",
+          "evidence_label": "未验证",
+          "recovery": "在 WorkBuddy 设置 → Agent → 浏览器控制 中确认内置浏览器可用；重新调用 browsers_list 看到 WorkBuddy Browser 后重跑",
+          "stop_condition": "内置浏览器不可用，且用户未选择手动方式时停止"
+        }
+      ]
+    },
+    {
+      "id": "python-runtime",
+      "type": "runtime",
+      "required": true,
+      "auth_type": "none",
+      "capabilities": ["knowledge-card"],
+      "checks": [
+        {
+          "id": "python-version",
+          "type": "python",
+          "required": true,
+          "min_version": "3.10"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.python.org/",
+        "official_docs_url": "https://docs.python.org/3/",
+        "download_url": "https://www.python.org/downloads/",
+        "steps": [
+          "在命令行运行 python --version，确认是 3.10 或更高",
+          "没有安装或版本过低时，从官方下载地址安装对应系统版本，安装时勾选把 Python 加入 PATH",
+          "重新打开命令行，再运行 python --version 确认"
+        ],
+        "verify": "python --version 输出 3.10 及以上",
+        "security": "从 python.org 官方安装包安装；不执行来源不明的安装脚本；只使用标准库",
+        "verified_at": "2026-12-31",
+        "applies_to_version": "Python 3.10+"
+      },
+      "degradation": [
+        {
+          "capability": "knowledge-card",
+          "trigger": "检索无结果、结果页字段缺失，或 scripts/format_card.py 退出码为 2",
+          "fallback": "按输出模板手工输出简化卡片，只写页面实际显示的内容，缺失字段留空并在缺口里说明；或按脚本报错补齐结果 JSON 后重跑",
+          "user_input": "无",
+          "limitations": "无结果时没有要点；字段缺失时不补造；手工输出没有脚本校验",
+          "evidence_label": "未验证",
+          "recovery": "修正结果 JSON（检查 query、hits[].title、evidence 取值）后重新运行 format_card.py",
+          "stop_condition": "没有任何可核对的页面结果时停止，不输出知识要点"
+        }
+      ]
+    },
+    {
+      "id": "fjlib-reader-account",
+      "type": "account",
+      "required": true,
+      "auth_type": "browser-login",
+      "capabilities": ["library-login", "duxiu-search"],
+      "checks": [
+        {
+          "id": "fjlib-session-probe",
+          "type": "auth_probe",
+          "required": true,
+          "target": "fjlib-reader-session"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.fjlib.net/",
+        "official_docs_url": "https://www.fjlib.net/fw/fwxm/szzy/",
+        "login_url": "https://www.fjlib.net/",
+        "console_path": [
+          "首页右上角“登录” → 账号登录页（s.fjlib.net/sso/login）",
+          "读者证登录或手机号登录",
+          "资源服务 → 数字资源 → 数据库类型选“电子图书” → “读秀中文学术搜索” → 用户访问"
+        ],
+        "credential_storage": "仅保存在 WorkBuddy 内置浏览器的登录会话里；由用户在登录页本人输入，Skill 不读取、不记录、不导出",
+        "rotate_or_revoke": "在官网右上角退出登录；忘记密码到 https://s.fjlib.net:6443/interlibSSO/newlogin/reset_pwd.html 重置（重置后为生日年月日后 6 位）；也可在内置浏览器清除 fjlib.net 与 s.fjlib.net 的站点数据",
+        "steps": [
+          "确认手里有福建省图书馆有效读者证（除 E 开头电子证以外的读者证）",
+          "在 WorkBuddy 内置浏览器打开 https://www.fjlib.net/ ，点右上角“登录”",
+          "在登录页本人输入读者证号或手机号和密码，按提示完成验证码（如出现）",
+          "登录后打开 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 ，点“读秀中文学术搜索”的“用户访问”，确认能进入读秀并看到搜索框"
+        ],
+        "verify": "登录后从电子图书列表页点读秀“用户访问”能进入读秀；环境检查里 fjlib-session-probe 为 ready",
+        "security": "仅使用本人读者证；账号、密码、验证码不进入对话、文件、日志；遇到验证码由用户本人在页面完成",
+        "verified_at": "2026-12-31",
+        "applies_to_version": "福建省图书馆官网 2026-12 版"
+      },
+      "degradation": [
+        {
+          "capability": "library-login",
+          "trigger": "官网右上角显示“登录”按钮，或访问读秀入口被跳转到 s.fjlib.net/sso/login 账号登录页",
+          "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；登录成功后重新检查并继续",
+          "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
+          "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
+          "evidence_label": "未验证",
+          "recovery": "登录成功后刷新官网首页确认已登录，再运行一次环境检查；状态为 ready 后继续",
+          "stop_condition": "用户拒绝登录、明确说登不上，或页面提示读者证无权限时停止"
+        },
+        {
+          "capability": "duxiu-search",
+          "trigger": "数字资源电子图书列表页找不到“读秀中文学术搜索”，或点击“用户访问”后停在读秀登录页、提示无权限，或连续两次无法进入读秀",
+          "fallback": "保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；不猜链接、不注册、不购买",
+          "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
+          "limitations": "读秀检索无法进行时不出具检索结果和要点，只说明卡在哪一步",
+          "evidence_label": "未验证",
+          "recovery": "确认登录有效后从 https://www.fjlib.net/zy/szzy/?chnlname=电子图书 重新点击“用户访问”；最多重试两次",
+          "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常"
+        }
+      ]
+    }
+  ]
+}
