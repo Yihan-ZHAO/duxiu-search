@@ -1,85 +1,63 @@
-# 配置指南：内置浏览器、Python 与福建省图书馆读者证
+# 配置指南：独立 Chrome、Python 与福建省图书馆读者证
 
-本 Skill 有三个外部依赖。配置齐全时主流程直接跑，不需要看本文件；只有在环境检查报 `needs_setup` 或浏览器找不到时，才看对应那一节。
+主流程只需要三样：本机 Chrome（或 Edge）、Python 3.10+、福建省图书馆读者证。配置齐全时直接跑，不用看本文件；只有 `needs_login`、`error` 或首次使用时按对应小节排查。
 
-## 1. workbuddy-inapp-browser（WorkBuddy 内置浏览器）
+## 1. duxiu-chrome（专用独立 Chrome）
 
-- 用途：入口链接解析完成后，在内置浏览器里直接打开读秀入口、读取检索结果，结果就绪后把读秀结果页交到侧栏展示。不用于打开官网首页或数字资源列表页。
-- 支持版本：WorkBuddy Browser，protocol 1.3；需要 `navigation`、`dom_cua`、`dom_cua_form`、`visibility` 能力。
-- 官方主页：https://www.workbuddy.cn/
-- 官方文档：https://www.workbuddy.cn/docs/workbuddy/Overview
-- 下载地址：随 WorkBuddy 客户端提供，不单独下载。
-- 登录网址：不需要（WorkBuddy 账号登录由客户端自己管理）。
-- Token/Key 入口：不需要。
-- 登录后路径：不涉及。
-- 权限与范围：只使用当前会话里的 `mcp__browser__*` 浏览器工具，权限限于本会话的受控标签页。
+- 用途：`scripts/duxiu_run.py` 用的专用浏览器窗口。脚本通过本机调试端口 `9334` 连它：打开读秀入口、提交检索、把结果页留在窗口里给用户看。读秀登录态保存在这个专用配置里，不动用户平时用的 Chrome。
+- 配置目录：`%USERPROFILE%\.workbuddy\duxiu-chrome`（可加 `--profile` 改，`--port` 改端口）。
+- 支持版本：Chrome / Edge（Chromium 内核，实测 Chrome 159.0.8154.113）。
+- 官方主页：https://www.google.com/chrome/ ；Edge：https://www.microsoft.com/edge
+- 官方文档：https://developer.chrome.com/docs/devtools/remote-debugging/
 - 配置步骤：
-  1. 打开 WorkBuddy 的 设置 → Agent，找到 Browser Control / 浏览器控制。
-  2. 确认内置浏览器（在工具里显示为 `WorkBuddy Browser`）可用；没有的话按界面提示安装并启用 Browser Use 插件。
-  3. 回到会话，调用 `mcp__browser__browsers_list`，返回里应出现 `name` 为 `WorkBuddy Browser`、`type` 为 `desktop` 的实例。
-- 凭据存储：不适用；本 Skill 不读取浏览器配置、Cookie、本地存储或历史记录。
-- 验证方式：`mcp__browser__browsers_list` 能看到 `WorkBuddy Browser`，且 `capabilities` 含 `navigation`、`dom_cua`、`visibility`。
-- 过期、权限、额度处理：内置浏览器只在当前会话有效，每次新会话都重新调用 `browsers_list`，不沿用上次的 `browser_id` 或标签页编号；报 `browser_not_found`、`extension_disconnected`、`host_restarted` 时从 `browsers_list` 重新开始。
-- 轮换和撤销：没有长期凭据可轮换；在内置浏览器里关闭本 Skill 打开的标签页即可撤销本次页面访问。
-- 核验日期：2026-12-31。
+  1. 确认本机装有 Chrome 或 Edge。脚本按常见安装路径自动查找，也可用环境变量 `CHROME_PATH` 指定。
+  2. 第一次运行脚本时它会自动启动这个专用 Chrome 并打开调试端口，无需手动配置；窗口标题是福建省图书馆登录页或读秀页面。
+  3. 在窗口里用读者证登录一次（见第 3 节），之后重启电脑/关掉窗口再打开仍保持登录，直到馆方会话过期。
+- 凭据存储：登录 Cookie 只存在这个专用配置目录里，由用户本人在窗口中输入；脚本不读取、不输出、不导出任何 Cookie 或账号密码。
+- 验证方式：运行 `python scripts/duxiu_run.py --query "测试"`，返回 `status` 不是 `error` 且能打开 Chrome 窗口即可。
+- 退出与撤销：关闭专用 Chrome 窗口即可退出本次会话；要彻底清除该窗口的登录态，由用户自己删除 `%USERPROFILE%\.workbuddy\duxiu-chrome` 目录（只清这个专用配置，不影响平时用的浏览器）。
+- 常见问题：
+  - 提示“没有打开调试端口”：多半是这个专用 Chrome 已被手动开过。关掉它再重跑；仍不行重启电脑后再试。
+  - 提示“没找到 Chrome 或 Edge”：安装其一，或设置 `CHROME_PATH` 指向浏览器可执行文件。
+  - 脚本只用调试端口连本机回环地址 `127.0.0.1`，不对外监听、不联网传输。
 
 ## 2. python-runtime（Python 运行环境）
 
-- 用途：运行 `scripts/resolve_duxiu_entry.py`（查读秀入口链接）、`scripts/check_environment.py`（环境检查）和 `scripts/format_card.py`（把检索结果排成知识卡片）。
+- 用途：运行 `scripts/duxiu_run.py`（主流程）、`scripts/format_card.py`（卡片排版）、`scripts/resolve_duxiu_entry.py`（单独解析入口，排障用）。
 - 支持版本：Python 3.10 及以上；只用标准库，不需要 pip 安装任何包。
-- 官方主页：https://www.python.org/
-- 官方文档：https://docs.python.org/3/
-- 下载地址：https://www.python.org/downloads/
-- 登录网址：不需要。
-- Token/Key 入口：不需要。
-- 登录后路径：不涉及。
-- 权限与范围：`resolve_duxiu_entry.py` 只向馆方公开接口发一次只读查询请求，不开浏览器；其余脚本只读取本 Skill 目录内的脚本和本次传入的临时文件；只有用户要求保存卡片时才写出一个 Markdown 文件。
-- 配置步骤：
-  1. 在命令行运行 `python --version`，看到 3.10 或更高即可。
-  2. 没有安装或版本过低：从官方下载地址安装对应系统版本，安装时勾选把 Python 加入 PATH。
-  3. 重新打开命令行，再运行 `python --version` 确认。
-- 凭据存储：不适用。
-- 验证方式：`python --version` 输出 3.10 及以上。
-- 过期、权限、额度处理：没有过期和额度；命令找不到时检查 PATH 或改用系统里的 `py -3` 等价命令；脚本报语法错误时确认 Python 版本不低于 3.10。
-- 轮换和撤销：没有凭据；不使用时可忽略或从系统中卸载 Python。
-- 核验日期：2026-12-31（本机实测 Python 3.13.14）。
+- 官方主页：https://www.python.org/ ；官方文档：https://docs.python.org/3/ ；下载：https://www.python.org/downloads/
+- 配置步骤：命令行 `python --version` 看到 3.10+ 即可；没有就到官网下载安装并勾选加入 PATH。
+- 权限与范围：脚本只读本 Skill 目录内的文件；网络访问限于馆方接口（`www.fjlib.net`）与本机调试端口（`127.0.0.1`）；用户要求保存卡片时才写 Markdown 文件。
+- 常见问题：找不到 `python` 时试 `py -3`；版本低于 3.10 会报语法错误，升级即可。
 
 ## 3. fjlib-reader-account（福建省图书馆读者证）
 
-- 用途：远程访问福建省图书馆的数字资源；本 Skill 只用它进入读秀中文学术搜索。
-- 支持版本：福建省图书馆官网 2026-12 版远程访问方式。
-- 官方主页：https://www.fjlib.net/
-- 官方文档：https://www.fjlib.net/fw/fwxm/szzy/ （数字服务页，写明电脑端与手机端访问路径）
-- 登录网址：https://www.fjlib.net/ （首页右上角“登录”，实际跳到 `s.fjlib.net/sso/login` 账号登录页；自动流程里由读秀入口未登录时自动跳到这里）
-- Token/Key 入口：不需要；不使用 API Key 或 Token。
-- 登录后路径：
-  1. 打开读秀入口链接（`scripts/resolve_duxiu_entry.py` 解析出的“用户访问”链接）；
-  2. 未登录会被带到 `s.fjlib.net/sso/login` 账号登录页，用读者证号或手机号 + 密码登录；
-  3. 登录成功后重新打开读秀入口链接，确认进入读秀并看到搜索框。
-- 权限与范围：仅本人读者证，只访问读秀；不申请、不借用他人账号，不办理新证。官网提示：有效读者证为除 E 开头数字证以外的读者证，E 开头电子证不能远程访问数字资源。
-- 配置步骤：
-  1. 确认手里有福建省图书馆有效读者证（实体证、支付宝办证或社保卡办证均可；E 开头电子证不可用）。
-  2. 在 WorkBuddy 内置浏览器里打开读秀入口链接（或手动打开 https://www.fjlib.net/ 点右上角“登录”）。
-  3. 在登录页里本人输入读者证号或手机号和密码，按提示完成验证码（如出现）。
-  4. 登录后重新打开读秀入口链接，确认能进入读秀并看到搜索框。
-  5. 登录状态会留在内置浏览器的会话里，之后运行本 Skill 不需要重复登录，直到过期。
-- 凭据存储：账号和密码只保存在 WorkBuddy 内置浏览器的登录会话里，由用户在登录页本人输入；本 Skill 不读取、不记录、不导出账号、密码、验证码或 Cookie。
-- 验证方式：打开读秀入口后落点在 `duxiu.com` 检索页、能看到搜索框；或在环境检查里 `fjlib-reader-session` 探测为 `ready`。
-- 找不回账号或密码：
-  - 读者证号找回：https://s.fjlib.net:6443/interlibSSO/newlogin/query_reader.html ，或微信公众号“福建省图书馆” → 微服务大厅 → 办证服务 → 证号查询。
-  - 密码重置：https://s.fjlib.net:6443/interlibSSO/newlogin/reset_pwd.html ；重置后密码为生日年月日的后 6 位（例如 1988 年 8 月 8 日为 880808），不是身份证后 6 位。
-  - 上述入口来自官网“常见问题”与“数字服务”页面（2026-12-31 核验）；页面改版时以官网“读者服务”栏目为准。
-- 过期、权限处理：登录过期时本 Skill 会把登录页让给用户重新登录；提示无权限时先核对读者证类型与是否开通远程访问，仍不行联系馆方咨询电话 0591-87592022 或参考咨询 0591-87600262（官网“常见问题”页公布）。
-- 轮换和撤销：需要退出时在官网右上角退出登录；换密码用上面的密码重置入口；换设备或借出电脑时，在 WorkBuddy 内置浏览器里清除 `fjlib.net` 与 `s.fjlib.net` 的站点数据（Cookie/站点存储）即可让会话失效。
-- 核验日期：2026-12-31（官网公开页面与馆方公开接口实测；登录后的读秀检索页未实测）。
+- 用途：远程访问读秀中文学术搜索。
+- 官方主页：https://www.fjlib.net/ ；数字服务说明：https://www.fjlib.net/fw/fwxm/szzy/
+- 登录方式：打开读秀入口（脚本自动完成）未登录时会跳到 `https://s.fjlib.net/sso/login`，在专用 Chrome 窗口里用读者证号或手机号 + 密码登录。
+- 权限与范围：仅本人读者证，只访问读秀；不借用他人账号，不代办证。官网提示：有效读者证为除 E 开头数字证以外的读者证，E 开头电子证不能远程访问数字资源。
+- 首次登录步骤：
+  1. 运行 `python scripts/duxiu_run.py --query "关键词"`，脚本会启动专用 Chrome 并停在登录页，返回 `needs_login`。
+  2. 在专用 Chrome 窗口里本人输入读者证号/手机号和密码，按提示完成验证码（如出现）。
+  3. 登录成功后回一句“登录好了”，再运行同一条命令，即可进入读秀检索。
+- 凭据存储：账号密码只存在专用 Chrome 的会话里，脚本不读取、不记录、不导出。
+- 找不到账号或密码：
+  - 读者证号找回：https://s.fjlib.net:6443/interlibSSO/newlogin/query_reader.html ，或微信公众号“福建省图书馆”→微服务大厅→办证服务→证号查询。
+  - 密码重置：https://s.fjlib.net:6443/interlibSSO/newlogin/reset_pwd.html ；重置后密码为生日年月日的后 6 位（例如 1988-08-08 为 880808），不是身份证后 6 位。
+  - 入口来自官网“常见问题”“数字服务”页（2026-12-31 核验）；改版以官网“读者服务”为准。
+- 登录失效：返回 `needs_login` 时照首次登录步骤再登一次即可；同一次对话最多让用户登录一次。
+- 无权限提示：核对读者证类型与是否开通远程访问；仍不行联系馆方 0591-87592022（咨询）或 0591-87600262（参考咨询）。
 
-## 4. 环境检查怎么读
+## 4. workbuddy-inapp-browser（可选：侧栏回退才用）
 
-- 运行 `python scripts/check_environment.py` 时，两个浏览器侧的检查（`inapp-browser-probe`、`fjlib-session-probe`）靠主流程先做只读探测，再把结果通过 `--probe-results` 传进来：浏览器探针来自 `browsers_list`，登录探针来自打开读秀入口后的落点。
-- 输出状态：
-  - `ready`：全部就绪，直接检索，不展示本指南。
-  - `needs_setup`：只把输出里列出的缺失项按上面对应小节告诉用户；其余已通过的项不重复讲。
-  - `partial`：核心可用、部分可选能力缺失，继续流程并写明限制。
-  - `unavailable`：配置在但服务或认证异常，按输出里的降级说明处理。
-- 检查器本身只读：不登录、不安装、不修改任何配置，也不输出凭据的值。
-- 没传 `--probe-results` 时，两个浏览器侧检查会显示 `unavailable` 且原因码为 `probe_required`；这不是故障，先做主流程里的只读探测，再带上结果文件重跑即可。
+- 只有用户明确要求“用侧栏/内置浏览器”时才启用，步骤见 references/site-guide.md 第五节。
+- 官方主页：https://www.workbuddy.cn/ ；官方文档：https://www.workbuddy.cn/docs/workbuddy/Overview
+- 需要 WorkBuddy 的 Browser Control 可用，工具里能看到 `WorkBuddy Browser`；在 设置 → Agent → 浏览器控制 里启用。
+- 侧栏回退用到的 `scripts/check_environment.py` 是只读诊断脚本，不带 `--probe-results` 时会提示 `probe_required`，不算故障。
+
+## 5. 故障排查顺序
+
+1. `status=needs_login`：用户登录一次 → 重跑 → 仍 `needs_login` 就停（不要循环让用户登录）。
+2. `status=blocked`：读秀反爬，停止本轮；不重试、不刷新、不换 IP。
+3. `status=error`：看 `message` 原文——入口解析失败 / 没找到 Chrome / 调试端口没开 / 没有识别到条目 / 页面超时；按对应小节处理，不硬闯。
+4. 都不行且用户同意：改走侧栏回退流程。

@@ -9,50 +9,106 @@
   "functional_degradations": [
     {
       "capability": "browser-session",
-      "trigger": "browsers_list 找不到 WorkBuddy Browser 实例，或浏览器工具返回 browser_not_found、extension_disconnected、host_restarted",
-      "fallback": "不上网硬试；说明受影响的自动步骤，给出手动路径（打开 https://www.fjlib.net/ 登录 → 资源服务 → 数字资源 → 电子图书 → 读秀中文学术搜索 → 用户访问），并说明本次未自动检索、未生成卡片",
-      "user_input": "无",
-      "limitations": "无法自动进入读秀、读取结果或在侧栏展示结果页",
-      "evidence_label": "未验证",
-      "recovery": "在 WorkBuddy 设置 → Agent → 浏览器控制 中确认内置浏览器可用；重新调用 browsers_list 看到 WorkBuddy Browser 后重跑",
-      "stop_condition": "内置浏览器不可用，且用户未选择手动方式时停止"
+      "trigger": "脚本报 error：没找到 Chrome/Edge、专用 Chrome 未开调试端口或连不上；或用户要求侧栏时内置浏览器不可用",
+      "fallback": "把 message 原文告诉用户并给出处理办法；用户同意时改走侧栏回退流程（references/site-guide.md 第五节）",
+      "user_input": "用户可能需安装/关闭 Chrome，或同意改用侧栏",
+      "limitations": "浏览器不可用时无法自动检索；侧栏回退未实测",
+      "evidence_label": "部分验证",
+      "recovery": "按 setup-guide 第 1 节处理后再跑同一条命令；或改走侧栏回退",
+      "stop_condition": "浏览器不可用且用户不同意侧栏回退时停止"
     },
     {
       "capability": "library-login",
-      "trigger": "打开读秀入口后被跳转到 s.fjlib.net/sso/login 账号登录页（或官网右上角显示“登录”按钮）",
-      "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；用户操作期间不刷新、不跳转、不截图、不读取；一次运行最多让用户手动登录一次",
-      "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
-      "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
-      "evidence_label": "未验证",
-      "recovery": "用户说登录好后先看当前页面：在 duxiu.com 检索页直接继续；在馆方自己的页面则重开入口链接一次；仍停在登录页、验证码页或报错页就停止，不再重复登录；通过后重跑环境检查，状态为 ready 后继续",
-      "stop_condition": "用户拒绝登录、明确说登不上、页面提示读者证无权限，或一轮登录后仍在登录页/验证码页/报错页时停止"
+      "trigger": "status=needs_login（读秀入口跳到 s.fjlib.net/sso/login 账号登录页）",
+      "fallback": "告诉用户专用 Chrome 窗口已停在登录页，请用户在窗口里本人登录一次；期间不操作、不刷新、不读取页面；同一次对话最多让用户登录一次",
+      "user_input": "用户本人在专用 Chrome 窗口里输入读者证号/手机号、密码和验证码（不经过对话）",
+      "limitations": "登录完成前不能进入读秀；脚本不读取、不保存、不回显账号密码",
+      "evidence_label": "已验证",
+      "recovery": "用户说登录好后运行同一条命令一次；仍 needs_login 就停止说明，不再让用户重复登录",
+      "stop_condition": "用户拒绝登录、明确说登不上，或登录一次后仍为 needs_login/无权限时停止"
     },
     {
       "capability": "duxiu-search",
-      "trigger": "scripts/resolve_duxiu_entry.py 解析不到“读秀中文学术搜索”的入口链接，打开入口后停在读秀登录页或提示无权限，连续两次无法进入读秀，或检索时出现读秀反爬拦截页（地址含 antispider，或提示“您尝试验证码的次数过多”“异常访问”“请稍后再试”）",
-      "fallback": "入口解析失败时直接报告脚本原因；打开入口异常时保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；遇到读秀反爬拦截页立即停止，不刷新、不重试、不重新提交、不自动处理验证码，把页面原文、时间和地址原样告诉用户；不猜链接、不注册、不购买",
-      "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
-      "limitations": "读秀检索无法进行或被反爬拦截时不出具检索结果和要点，只说明卡在哪一步和页面原文",
-      "evidence_label": "未验证",
-      "recovery": "确认登录有效后重新运行 scripts/resolve_duxiu_entry.py 取当前入口链接并重新打开，最多重试两次；被读秀反爬拦截时不自动重试，请用户稍后再试",
-      "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常，或出现读秀反爬拦截页"
+      "trigger": "status=blocked（地址含 antispider，或页面出现“您尝试验证码的次数过多”“异常访问”“请稍后再试”）；status=captcha；入口解析失败；识别不到结果条目",
+      "fallback": "入口解析失败直接报告脚本原因；blocked 时把 message 原文（含页面时间、地址、IP）告诉用户并停止，本次不出卡片；captcha 请用户在窗口里手动过一次；识别不到条目时报告页面开头文字，用户同意可改侧栏回退",
+      "user_input": "captcha 时由用户本人在窗口里过一次验证码；blocked 时只能等读秀限流解除",
+      "limitations": "被反爬拦截或页面改版时不出检索结果和要点；不猜链接、不注册、不购买",
+      "evidence_label": "部分验证",
+      "recovery": "被拦截时不自动重试，请用户稍后再试；登录有效但识别不到条目时改用侧栏回退流程",
+      "stop_condition": "出现读秀反爬拦截页、验证码未通过、或入口解析失败时停止"
     },
     {
       "capability": "knowledge-card",
-      "trigger": "检索无结果、结果页字段缺失，或 scripts/format_card.py 退出码为 2",
-      "fallback": "按输出模板手工输出简化卡片，只写页面实际显示的内容，缺失字段留空并在缺口里说明；或按脚本报错补齐结果 JSON 后重跑",
+      "trigger": "scripts/duxiu_run.py 返回 status=error（如卡片字段校验失败、结果页未识别），或 scripts/format_card.py 退出码为 2",
+      "fallback": "把 message 原文告诉用户并停止；用户要求手工时，只按页面可见文字写简化卡片，缺失字段留空并在缺口里说明，不编造",
       "user_input": "无",
-      "limitations": "无结果时没有要点；字段缺失时不补造；手工输出没有脚本校验",
-      "evidence_label": "未验证",
-      "recovery": "修正结果 JSON（检查 query、hits[].title、evidence 取值）后重新运行 format_card.py",
+      "limitations": "脚本失败时不出卡片；字段缺失时不补造；手工卡片没有脚本校验",
+      "evidence_label": "部分验证",
+      "recovery": "确认 Python 3.10+ 后重跑同一条命令；若为页面结构改版，改用侧栏回退流程让用户看页面",
       "stop_condition": "没有任何可核对的页面结果时停止，不输出知识要点"
     }
   ],
   "dependencies": [
     {
-      "id": "workbuddy-inapp-browser",
+      "id": "duxiu-chrome",
       "type": "local-tool",
       "required": true,
+      "auth_type": "none",
+      "capabilities": [
+        "browser-session",
+        "duxiu-search"
+      ],
+      "checks": [
+        {
+          "id": "duxiu-chrome-debug-port",
+          "type": "auth_probe",
+          "required": true,
+          "target": "duxiu-chrome-debug-port"
+        }
+      ],
+      "setup": {
+        "official_home_url": "https://www.google.com/chrome/",
+        "official_docs_url": "https://developer.chrome.com/docs/devtools/remote-debugging/",
+        "download_url": "https://www.google.com/chrome/",
+        "steps": [
+          "确认本机装有 Chrome 或 Edge（脚本按常见路径查找，也可用环境变量 CHROME_PATH 指定）",
+          "运行 python scripts/duxiu_run.py --query \"关键词\"，脚本会用专用配置目录 %USERPROFILE%\\.workbuddy\\duxiu-chrome 启动 Chrome 并打开调试端口 9334",
+          "在打开的窗口里按读者证登录一次，之后登录状态留在这个专用配置里"
+        ],
+        "verify": "脚本能连上 127.0.0.1:9334 并打开读秀入口（返回 needs_login / blocked / ok，而不是 error）",
+        "credential_storage": "调试端口只绑定本机回环 127.0.0.1:9334；不写入任何账号、密码或 Cookie；登录态由 Chrome 保存在其专用配置目录",
+        "security": "脚本只通过本机调试端口驱动这个专用 Chrome；不读取、不导出 Cookie 或浏览历史；不连接外部调试地址",
+        "rotate_or_revoke": "关闭专用 Chrome 窗口即断开；删除 %USERPROFILE%\\.workbuddy\\duxiu-chrome 目录可清除该专用配置的登录态",
+        "verified_at": "2026-12-31",
+        "applies_to_version": "Chrome/Edge Chromium 内核（实测 Chrome 159.0.8154.113）"
+      },
+      "degradation": [
+        {
+          "capability": "browser-session",
+          "trigger": "脚本报 error：没找到 Chrome 或 Edge、专用 Chrome 未打开调试端口、或连接调试端口失败",
+          "fallback": "把 message 原文告诉用户并给出处理办法（安装 Chrome、关闭已开的专用 Chrome 窗口后重试）；用户同意时改用侧栏回退流程",
+          "user_input": "用户可能需手动关闭那个专用 Chrome 窗口，或同意改用侧栏",
+          "limitations": "专用 Chrome 不可用时主流程不能自动检索；侧栏回退功能未实测",
+          "evidence_label": "部分验证",
+          "recovery": "关闭专用 Chrome 窗口后重新运行同一条命令；若仍失败且用户同意，走 references/site-guide.md 的侧栏回退",
+          "stop_condition": "专用 Chrome 无法启动且用户不同意侧栏回退时停止"
+        },
+        {
+          "capability": "duxiu-search",
+          "trigger": "专用 Chrome 连不上、调试端口被占用，或页面停在未知/超时状态",
+          "fallback": "把 message 原文告诉用户并停止，不反复重试；用户同意时改走侧栏回退流程",
+          "user_input": "无",
+          "limitations": "专用 Chrome 不可用时主流程无法检索；摘要提取依赖结果页结构，改版后会报“没有识别到条目”",
+          "evidence_label": "部分验证",
+          "recovery": "按 setup-guide 第 1 节排查后重跑同一条命令；仍不行且用户同意时改走侧栏回退",
+          "stop_condition": "专用 Chrome 不可用且用户不同意侧栏回退时停止"
+        }
+      ]
+    },
+    {
+      "id": "workbuddy-inapp-browser",
+      "type": "local-tool",
+      "required": false,
       "auth_type": "none",
       "capabilities": [
         "browser-session"
@@ -69,7 +125,8 @@
         "official_home_url": "https://www.workbuddy.cn/",
         "official_docs_url": "https://www.workbuddy.cn/docs/workbuddy/Overview",
         "steps": [
-          "打开 WorkBuddy 的 设置 → Agent，找到 Browser Control（浏览器控制）",
+          "仅在用户要求“用侧栏”或专用 Chrome 不可用时启用",
+          "打开 WorkBuddy 设置 → Agent，找到 Browser Control（浏览器控制）",
           "确认内置浏览器可用（工具里显示为 WorkBuddy Browser）；没有时按界面提示安装并启用 Browser Use 插件",
           "回到会话调用 mcp__browser__browsers_list，确认出现 name 为 WorkBuddy Browser 的实例"
         ],
@@ -81,13 +138,13 @@
       "degradation": [
         {
           "capability": "browser-session",
-          "trigger": "browsers_list 找不到 WorkBuddy Browser 实例，或浏览器工具返回 browser_not_found、extension_disconnected、host_restarted",
-          "fallback": "不上网硬试；说明受影响的自动步骤，给出手动路径（打开 https://www.fjlib.net/ 登录 → 资源服务 → 数字资源 → 电子图书 → 读秀中文学术搜索 → 用户访问），并说明本次未自动检索、未生成卡片",
+          "trigger": "用户要求侧栏显示或主流程报错改用侧栏时，browsers_list 找不到 WorkBuddy Browser，或浏览器工具返回 browser_not_found、extension_disconnected、host_restarted",
+          "fallback": "说明内置浏览器不可用，给出手动路径（打开 https://www.fjlib.net/ 登录 → 资源服务 → 数字资源 → 电子图书 → 读秀中文学术搜索 → 用户访问），说明本次未自动检索、未生成卡片",
           "user_input": "无",
-          "limitations": "无法自动进入读秀、读取结果或在侧栏展示结果页",
+          "limitations": "无法在内置浏览器里自动进入读秀、读取结果或在侧栏展示结果页",
           "evidence_label": "未验证",
-          "recovery": "在 WorkBuddy 设置 → Agent → 浏览器控制 中确认内置浏览器可用；重新调用 browsers_list 看到 WorkBuddy Browser 后重跑",
-          "stop_condition": "内置浏览器不可用，且用户未选择手动方式时停止"
+          "recovery": "在 WorkBuddy 设置 → Agent → 浏览器控制 中确认内置浏览器可用；重新调用 browsers_list 看到 WorkBuddy Browser 后重试侧栏流程",
+          "stop_condition": "内置浏览器不可用且用户未选择手动方式时停止"
         }
       ]
     },
@@ -124,12 +181,12 @@
       "degradation": [
         {
           "capability": "knowledge-card",
-          "trigger": "检索无结果、结果页字段缺失，或 scripts/format_card.py 退出码为 2",
-          "fallback": "按输出模板手工输出简化卡片，只写页面实际显示的内容，缺失字段留空并在缺口里说明；或按脚本报错补齐结果 JSON 后重跑",
+          "trigger": "scripts/duxiu_run.py 返回 status=error（如卡片字段校验失败、结果页未识别），或 scripts/format_card.py 退出码为 2",
+          "fallback": "把 message 原文告诉用户并停止；用户要求手工时，只按页面可见文字写简化卡片，缺失字段留空并在缺口里说明，不编造",
           "user_input": "无",
-          "limitations": "无结果时没有要点；字段缺失时不补造；手工输出没有脚本校验",
-          "evidence_label": "未验证",
-          "recovery": "修正结果 JSON（检查 query、hits[].title、evidence 取值）后重新运行 format_card.py",
+          "limitations": "脚本失败时不出卡片；字段缺失时不补造；手工卡片没有脚本校验",
+          "evidence_label": "部分验证",
+          "recovery": "确认 Python 3.10+ 后重跑同一条命令；若为页面结构改版，改用侧栏回退流程让用户看页面",
           "stop_condition": "没有任何可核对的页面结果时停止，不输出知识要点"
         }
       ]
@@ -156,19 +213,19 @@
         "official_docs_url": "https://www.fjlib.net/fw/fwxm/szzy/",
         "login_url": "https://www.fjlib.net/",
         "console_path": [
-          "首页右上角“登录” → 账号登录页（s.fjlib.net/sso/login）",
-          "读者证登录或手机号登录",
-          "资源服务 → 数字资源 → 数据库类型选“电子图书” → “读秀中文学术搜索” → 用户访问"
+          "脚本启动专用 Chrome 打开读秀入口，未登录时自动跳到 s.fjlib.net/sso/login 账号登录页",
+          "在专用 Chrome 窗口里用读者证号或手机号 + 密码登录",
+          "登录成功后回对话再运行一次同一条命令"
         ],
-        "credential_storage": "仅保存在 WorkBuddy 内置浏览器的登录会话里；由用户在登录页本人输入，Skill 不读取、不记录、不导出",
-        "rotate_or_revoke": "在官网右上角退出登录；忘记密码到 https://s.fjlib.net:6443/interlibSSO/newlogin/reset_pwd.html 重置（重置后为生日年月日后 6 位）；也可在内置浏览器清除 fjlib.net 与 s.fjlib.net 的站点数据",
+        "credential_storage": "登录 Cookie 只存在专用 Chrome 配置目录 %USERPROFILE%\\.workbuddy\\duxiu-chrome 里，由用户在登录页本人输入；脚本不读取、不记录、不导出",
+        "rotate_or_revoke": "关闭专用 Chrome 窗口即退出本次浏览；要彻底清除登录态可删除 %USERPROFILE%\\.workbuddy\\duxiu-chrome 目录（仅该专用配置）；忘记密码到 https://s.fjlib.net:6443/interlibSSO/newlogin/reset_pwd.html 重置（重置后为生日年月日后 6 位）",
         "steps": [
-          "确认手里有福建省图书馆有效读者证（除 E 开头电子证以外的读者证）",
-          "在 WorkBuddy 内置浏览器打开 https://www.fjlib.net/ ，点右上角“登录”",
-          "在登录页本人输入读者证号或手机号和密码，按提示完成验证码（如出现）",
-          "登录后重新打开读秀入口链接，确认能进入读秀并看到搜索框"
+          "确认手里有福建省图书馆有效读者证（E 开头电子证不可远程访问）",
+          "运行 python scripts/duxiu_run.py --query \"关键词\"，脚本会启动专用 Chrome 并停在登录页（status=needs_login）",
+          "在专用 Chrome 窗口里本人输入读者证号或手机号和密码，按提示完成验证码（如出现）",
+          "登录成功后回一句“登录好了”，再运行同一条命令即可进入读秀"
         ],
-        "verify": "登录后打开读秀入口链接能进入 duxiu.com 检索页并看到搜索框；环境检查里 fjlib-session-probe 为 ready",
+        "verify": "status 不再为 needs_login，能打开读秀检索页并返回结果或 blocked 提示",
         "security": "仅使用本人读者证；账号、密码、验证码不进入对话、文件、日志；遇到验证码由用户本人在页面完成",
         "verified_at": "2026-12-31",
         "applies_to_version": "福建省图书馆官网 2026-12 版"
@@ -176,23 +233,23 @@
       "degradation": [
         {
           "capability": "library-login",
-          "trigger": "打开读秀入口后被跳转到 s.fjlib.net/sso/login 账号登录页（或官网右上角显示“登录”按钮）",
-          "fallback": "把受控标签停在福建省图书馆登录页，请用户在页面里本人输入读者证号/手机号和密码；用户操作期间不刷新、不跳转、不截图、不读取；一次运行最多让用户手动登录一次",
-          "user_input": "用户本人在浏览器页面里输入账号、密码和验证码（不经过对话）",
-          "limitations": "登录完成前不能进入读秀；Skill 不读取、不保存、不回显账号密码",
-          "evidence_label": "未验证",
-          "recovery": "用户说登录好后先看当前页面：在 duxiu.com 检索页直接继续；在馆方自己的页面则重开入口链接一次；仍停在登录页、验证码页或报错页就停止，不再重复登录；通过后重跑环境检查，状态为 ready 后继续",
-          "stop_condition": "用户拒绝登录、明确说登不上、页面提示读者证无权限，或一轮登录后仍在登录页/验证码页/报错页时停止"
+          "trigger": "status=needs_login（读秀入口跳到 s.fjlib.net/sso/login 账号登录页）",
+          "fallback": "告诉用户专用 Chrome 窗口已停在登录页，请用户在窗口里本人登录一次；期间脚本不操作、不刷新、不读取页面；同一次对话最多让用户登录一次",
+          "user_input": "用户本人在专用 Chrome 窗口里输入读者证号/手机号、密码和验证码（不经过对话）",
+          "limitations": "登录完成前不能进入读秀；脚本不读取、不保存、不回显账号密码",
+          "evidence_label": "已验证",
+          "recovery": "用户说登录好后运行同一条命令一次；仍 needs_login 就停止说明，不再让用户重复登录",
+          "stop_condition": "用户拒绝登录、明确说登不上，或登录一次后仍为 needs_login/无权限时停止"
         },
         {
           "capability": "duxiu-search",
-          "trigger": "scripts/resolve_duxiu_entry.py 解析不到“读秀中文学术搜索”的入口链接，打开入口后停在读秀登录页或提示无权限，连续两次无法进入读秀，或检索时出现读秀反爬拦截页（地址含 antispider，或提示“您尝试验证码的次数过多”“异常访问”“请稍后再试”）",
-          "fallback": "入口解析失败时直接报告脚本原因；打开入口异常时保留当前页面，把看到的现象和提示原文告诉用户，附官网手动路径；遇到读秀反爬拦截页立即停止，不刷新、不重试、不重新提交、不自动处理验证码，把页面原文、时间和地址原样告诉用户；不猜链接、不注册、不购买",
-          "user_input": "可选：用户确认读者证可远程访问，或改用馆内网络/其他已购数据库自行检索",
-          "limitations": "读秀检索无法进行或被反爬拦截时不出具检索结果和要点，只说明卡在哪一步和页面原文",
-          "evidence_label": "未验证",
-          "recovery": "确认登录有效后重新运行 scripts/resolve_duxiu_entry.py 取当前入口链接并重新打开，最多重试两次；被读秀反爬拦截时不自动重试，请用户稍后再试",
-          "stop_condition": "连续两次无法进入读秀，或提示无权限且登录状态正常，或出现读秀反爬拦截页"
+          "trigger": "status=blocked（地址含 antispider，或页面出现“您尝试验证码的次数过多”“异常访问”“请稍后再试”）；status=captcha；入口解析失败；或识别不到结果条目",
+          "fallback": "入口解析失败直接报告脚本原因；blocked 时把 message 原文（含页面时间、地址、IP）告诉用户并停止，本次不出卡片；captcha 请用户在窗口里手动过一次；识别不到条目时报告页面开头文字，用户同意可改侧栏回退",
+          "user_input": "captcha 时由用户本人在窗口里过一次验证码；blocked 时只能等读秀限流解除",
+          "limitations": "被读秀反爬拦截或页面改版时不出检索结果和要点；不猜链接、不注册、不购买",
+          "evidence_label": "部分验证",
+          "recovery": "被拦截时不自动重试，请用户稍后再试；登录有效但识别不到条目时改用侧栏回退流程",
+          "stop_condition": "出现读秀反爬拦截页、验证码未通过、或入口解析失败时停止"
         }
       ]
     }
